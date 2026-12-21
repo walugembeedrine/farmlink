@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FarmLink — Masaka District Agricultural Marketplace</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            farm: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              200: '#bbf7d0',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .fade-in { animation: fadeIn 0.22s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .card-hover { transition: transform 0.16s ease, box-shadow 0.16s ease; }
+    .card-hover:hover { transform: translateY(-2px); }
+    /* Clean custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#f6f5f0] text-slate-900 dark:bg-[#0f1712] dark:text-slate-100 flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-[#131d16]/90 backdrop-blur border-b border-stone-200 dark:border-emerald-950">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Brand -->
+      <button id="brand-btn" type="button" class="flex items-center gap-2.5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-farm-600 rounded-xl p-1">
+        <div class="w-9 h-9 rounded-xl bg-farm-700 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- Leaf / Sprout SVG -->
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21V10m0 0c0-4.418 3.582-7 8-7 0 4.418-3.582 7-8 7Zm0 3c0-3.314-2.686-6-6-6 0 3.314 2.686 6 6 6Z"/>
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <div class="font-extrabold text-base sm:text-lg tracking-tight text-farm-900 dark:text-farm-100">FarmLink</div>
+          <div class="text-[11px] font-medium text-stone-500 dark:text-emerald-300/70 hidden sm:block">Masaka District &bull; Nyedo-Mukungwe</div>
+        </div>
+      </button>
+
+      <!-- Header Controls -->
+      <div class="flex items-center gap-2">
+        <div id="nav-user-controls" class="flex items-center gap-2"></div>
+        <!-- Dark / Light Mode Toggle -->
+        <button id="theme-toggle" type="button" aria-label="Toggle dark mode"
+          class="p-2.5 rounded-xl border border-stone-200 dark:border-emerald-900 bg-stone-50 dark:bg-[#1a281f] text-stone-700 dark:text-emerald-200 hover:bg-stone-100 dark:hover:bg-emerald-900/50 transition">
+          <span id="theme-icon"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Application Root -->
+  <main id="app" class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8"></main>
+
+  <!-- Footer -->
+  <footer class="border-t border-stone-200 dark:border-emerald-950 bg-white/70 dark:bg-[#111a14]/70 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500 dark:text-stone-400">
+      <div class="text-center sm:text-left">
+        <strong class="text-stone-700 dark:text-stone-200">FarmLink Phase 1 Prototype</strong> &mdash; Simulated Gmail sign-in &amp; local browser storage. Minimal contact data collected; no payment credentials stored in front-end code. Aligned with Uganda&rsquo;s Data Protection and Privacy Act, 2019.
+      </div>
+      <button id="reset-demo-btn" type="button"
+        class="shrink-0 px-3 py-1.5 rounded-lg border border-stone-300 dark:border-emerald-900 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-emerald-950 font-medium transition">
+        Reset Demo Data
+      </button>
+    </div>
+  </footer>
+
+  <!-- Order Modal Root -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm"></div>
+
+  <script>
+    /* =========================================================================
+       FARMLINK PHASE 1 PROTOTYPE — CORE CONSTANTS & STATE
+       Based strictly on: Design and Implementation of a Web-Based System That
+       Links Farmers to Buyers (Masaka District, Uganda)
+       ========================================================================= */
+
+    const STORAGE_KEY = 'farmlink_masaka_v1_state';
+    const THEME_KEY = 'farmlink_masaka_theme';
+
+    const STANDARD_PRODUCTS = [
+      'Maize',
+      'Beans',
+      'Matooke / Bananas',
+      'Coffee',
+      'Cassava',
+      'Tomatoes',
+      'Irish Potatoes',
+      'Groundnuts'
+    ];
+
+    const UNITS = ['g', 'kg', 'bags', 'tons', 'litres', 'pieces'];
+
+    const DEFAULT_SEED_LISTINGS = [
+      {
+        id: 'lst-1',
+        cat: 'Matooke / Bananas',
+        price: 18000,
+        qty: 45,
+        unit: 'pieces',
+        farmer: 'Sarah Namukasa',
+        phone: '+256 771 333 444',
+        gmail: 'sarah.namukasa@gmail.com',
+        district: 'Masaka',
+        sub: 'Nyedo-Mukungwe',
+        village: 'Bulando',
+        photo: ''
+      },
+      {
+        id: 'lst-2',
+        cat: 'Coffee',
+        price: 9500,
+        qty: 300,
+        unit: 'kg',
+        farmer: 'Joseph Ssemwogerere',
+        phone: '+256 702 555 123',
+        gmail: 'j.ssemwogerere@gmail.com',
+        district: 'Masaka',
+        sub: 'Nyedo-Mukungwe',
+        village: 'Kalagala',
+        photo: ''
+      },
+      {
+        id: 'lst-3',
+        cat: 'Maize',
+        price: 1600,
+        qty: 400,
+        unit: 'kg',
+        farmer: 'Grace Nabayego',
+        phone: '+256 774 888 210',
+        gmail: 'grace.nabayego@gmail.com',
+        district: 'Masaka',
+        sub: 'Kyesiiga',
+        village: 'Bunyuma',
+        photo: ''
+      },
+      {
+        id: 'lst-4',
+        cat: 'Beans',
+        price: 3800,
+        qty: 180,
+        unit: 'kg',
+        farmer: 'Peter Kato',
+        phone: '+256 756 221 908',
+        gmail: 'peter.kato.farm@gmail.com',
+        district: 'Masaka',
+        sub: 'Buwunga',
+        village: 'Kyanjale',
+        photo: ''
+      },
+      {
+        id: 'lst-5',
+        cat: 'Tomatoes',
+        price: 45000,
+        qty: 20,
+        unit: 'bags',
+        farmer: 'Agnes Nakato',
+        phone: '+256 782 440 119',
+        gmail: 'agnes.nakato@gmail.com',
+        district: 'Masaka',
+        sub: 'Bukakata',
+        village: 'Lambu',
+        photo: ''
+      },
+      {
+        id: 'lst-6',
+        cat: 'Cassava',
+        price: 1200,
+        qty: 250,
+        unit: 'kg',
+        farmer: 'David Mukasa',
+        phone: '+256 701 667 332',
+        gmail: 'david.mukasa@gmail.com',
+        district: 'Masaka',
+        sub: 'Nyedo-Mukungwe',
+        village: 'Mukungwe Central',
+        photo: ''
+      },
+      {
+        id: 'lst-7',
+        cat: 'Maize',
+        price: 1500,
+        qty: 600,
+        unit: 'kg',
+        farmer: 'Samuel Lubega',
+        phone: '+256 772 909 415',
+        gmail: 'samuel.lubega@gmail.com',
+        district: 'Mukono',
+        sub: 'Nama',
+        village: 'Katoogo',
+        photo: ''
+      }
+    ];
+
+    /* =========================================================================
+       SECURITY & UTILITY HELPERS
+       ========================================================================= */
+
+    // Strict HTML-escaping helper to prevent XSS injection (FR Security / U5)
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+
+    const $ = (sel, root = document) => root.querySelector(sel);
+
+    // Extract digits only for WhatsApp wa.me links (U4)
+    const digitsOnly = (phone) => String(phone ?? '').replace(/\D+/g, '');
+
+    // Format UGX currency cleanly
+    const fmtUGX = (n) => 'UGX ' + Number(n || 0).toLocaleString('en-UG');
+
+    // Validate Gmail address strictly ending in @gmail.com (U1–U3)
+    const isValidGmail = (email) => /^[^\s@]+@gmail\.com$/.test(String(email || '').trim().toLowerCase());
+
+    // Toast notification helper (replaces alert())
+    function showToast(message, type = 'success') {
+      const container = $('#toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-farm-800 text-white border-farm-700',
+        error: 'bg-red-700 text-white border-red-600',
+        info: 'bg-stone-800 text-white border-stone-700'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto fade-in px-4 py-3 rounded-xl shadow-lg border text-sm font-medium flex items-center gap-2.5 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${esc(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    // Inline crisp SVG placeholder for products without uploaded photos
+    function getProductPlaceholder(cat) {
+      const c = String(cat || 'Produce').toLowerCase();
+      let bg = '#e8f5e9', fg = '#166534', emoji = '🌾';
+      if (c.includes('matooke') || c.includes('banana')) { bg = '#fef9c3'; fg = '#854d0e'; emoji = '🍌'; }
+      else if (c.includes('coffee')) { bg = '#efebe9'; fg = '#4e342e'; emoji = '☕'; }
+      else if (c.includes('bean')) { bg = '#fee2e2'; fg = '#991b1b'; emoji = '🫘'; }
+      else if (c.includes('tomato')) { bg = '#ffedd5'; fg = '#9a3412'; emoji = '🍅'; }
+      else if (c.includes('cassava')) { bg = '#f5f5f4'; fg = '#44403c'; emoji = '🥔'; }
+      else if (c.includes('potato')) { bg = '#fef3c7'; fg = '#92400e'; emoji = '🥔'; }
+      else if (c.includes('groundnut')) { bg = '#ffedd5'; fg = '#9a3412'; emoji = '🥜'; }
+      else if (c.includes('maize')) { bg = '#fef9c3'; fg = '#854d0e'; emoji = '🌽'; }
+      return `
+        <div class="w-full h-full flex flex-col items-center justify-center select-none" style="background:${bg};color:${fg}">
+          <span class="text-5xl mb-1.5" aria-hidden="true">${emoji}</span>
+          <span class="text-xs font-semibold tracking-wide uppercase opacity-75">${esc(cat)}</span>
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       STATE MANAGEMENT & PERSISTENCE
+       ========================================================================= */
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            user: parsed.user || null,
+            profile: parsed.profile || null,
+            listings: Array.isArray(parsed.listings) ? parsed.listings : structuredClone(DEFAULT_SEED_LISTINGS),
+            orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+            f: { q: '', cat: '', dist: '', max: '' },
+            err: '',
+            ord: null,
+            ordDone: false,
+            lastOrder: null,
+            photoPreview: '',
+            farmerTab: 'listings',
+            resetConfirm: false
+          };
+        }
+      } catch (_) {
+        // Fallback to defaults if storage corrupted
+      }
+      return {
+        user: null,
+        profile: null,
+        listings: structuredClone(DEFAULT_SEED_LISTINGS),
+        orders: [],
+        f: { q: '', cat: '', dist: '', max: '' },
+        err: '',
+        ord: null,
+        ordDone: false,
+        lastOrder: null,
+        photoPreview: '',
+        farmerTab: 'listings',
+        resetConfirm: false
+      };
+    }
+
+    const S = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          user: S.user,
+          profile: S.profile,
+          listings: S.listings,
+          orders: S.orders
+        }));
+      } catch (_) {
+        // Ignore quota errors silently
+      }
+    }
+
+    /* =========================================================================
+       THEME (LIGHT / DARK MODE)
+       ========================================================================= */
+
+    function applyTheme(mode) {
+      const isDark = mode === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      const icon = $('#theme-icon');
+      if (icon) {
+        icon.innerHTML = isDark
+          ? '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m8.66-9h-1M4.34 12h-1m15.07 6.07-.7-.7M6.34 6.34l-.7-.7m12.73 0-.7.7M6.34 17.66l-.7.7M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>'
+          : '<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"/></svg>';
+      }
+      try { localStorage.setItem(THEME_KEY, mode); } catch (_) {}
+    }
+
+    function initTheme() {
+      let saved = null;
+      try { saved = localStorage.getItem(THEME_KEY); } catch (_) {}
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+    }
+
+    /* =========================================================================
+       HEADER & NAVIGATION
+       ========================================================================= */
+
+    function renderHeaderControls() {
+      const box = $('#nav-user-controls');
+      if (!box) return;
+      if (!S.user) {
+        box.innerHTML = '';
+        return;
+      }
+      const roleLabel = S.user.role === 'farmer' ? 'Farmer' : S.user.role === 'buyer' ? 'Buyer' : 'Choose Role';
+      box.innerHTML = `
+        <span class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-farm-50 dark:bg-emerald-950/70 border border-farm-200 dark:border-emerald-900 text-xs font-medium text-farm-800 dark:text-emerald-200 max-w-[200px] truncate">
+          <span class="w-2 h-2 rounded-full bg-farm-600 shrink-0"></span>
+          <span class="truncate">${esc(S.user.email)}</span>
+        </span>
+        ${S.user.role ? `
+          <button type="button" id="switch-role-btn"
+            class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold border border-stone-200 dark:border-emerald-900 bg-white dark:bg-[#1a281f] text-stone-700 dark:text-emerald-100 hover:bg-stone-50 dark:hover:bg-emerald-900/40 transition">
+            Switch Role
+          </button>
+        ` : ''}
+        <button type="button" id="signout-btn"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-200 dark:hover:bg-stone-700 transition">
+          Sign Out
+        </button>
+      `;
+
+      $('#switch-role-btn')?.addEventListener('click', () => {
+        S.user.role = null;
+        saveState();
+        render();
+      });
+
+      $('#signout-btn')?.addEventListener('click', () => {
+        S.user = null;
+        S.err = '';
+        S.photoPreview = '';
+        saveState();
+        showToast('Signed out cleanly. Demo listings remain available.', 'info');
+        render();
+      });
+    }
+
+    /* =========================================================================
+       SCREEN 1: SIMULATED GMAIL SIGN-IN (FR1)
+       ========================================================================= */
+
+    function renderLogin() {
+      return `
+        <section class="fade-in max-w-md mx-auto mt-4 sm:mt-10">
+          <div class="bg-white dark:bg-[#141f18] border border-stone-200 dark:border-emerald-950 rounded-3xl shadow-sm p-6 sm:p-8">
+            <div class="flex items-center gap-3 mb-5">
+              <div class="w-12 h-12 rounded-2xl bg-farm-100 dark:bg-emerald-950 text-farm-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 21V10m0 0c0-4.418 3.582-7 8-7 0 4.418-3.582 7-8 7Zm0 3c0-3.314-2.686-6-6-6 0 3.314 2.686 6 6 6Z"/>
+                </svg>
+              </div>
+              <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Welcome to FarmLink</h1>
+                <p class="text-xs sm:text-sm text-stone-500 dark:text-stone-400">Direct farmer-to-buyer market &bull; Masaka District</p>
+              </div>
+            </div>
+
+            <div class="mb-5 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+              <strong>Phase 1 Simulated Sign-In:</strong> Enter any Gmail address ending in <code>@gmail.com</code>. No password is requested in this prototype.
+            </div>
+
+            <form id="login-form" class="space-y-4" novalidate>
+              <div>
+                <label for="em" class="block text-sm font-semibold mb-1.5 text-stone-700 dark:text-stone-200">
+                  Gmail Address
+                </label>
+                <input id="em" name="em" type="email" autocomplete="email" placeholder="farmer@gmail.com"
+                  class="w-full px-4 py-3 rounded-xl border ${S.err ? 'border-red-500 focus:ring-red-500' : 'border-stone-300 dark:border-emerald-900 focus:ring-farm-600'} bg-stone-50 dark:bg-[#0f1712] text-stone-900 dark:text-stone-100 text-sm focus:outline-none focus:ring-2 transition" />
+                ${S.err ? `<p class="mt-2 text-xs font-medium text-red-600 dark:text-red-400" role="alert">${esc(S.err)}</p>` : ''}
+              </div>
+
+              <button type="submit"
+                class="w-full py-3 px-4 rounded-xl bg-farm-700 hover:bg-farm-800 text-white font-semibold text-sm shadow-sm transition focus:outline-none focus-visible:ring-2 focus-visible:ring-farm-500">
+                Continue with Gmail
+              </button>
+            </form>
+
+            <div class="mt-5 pt-5 border-t border-stone-200 dark:border-emerald-950 flex items-center justify-between gap-2">
+              <span class="text-xs text-stone-500 dark:text-stone-400">Want to test quickly?</span>
+              <button type="button" id="demo-login-btn"
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold border border-farm-300 dark:border-emerald-800 text-farm-800 dark:text-emerald-300 bg-farm-50 dark:bg-emerald-950/60 hover:bg-farm-100 dark:hover:bg-emerald-900/50 transition">
+                Try Demo Account
+              </button>
+            </div>
+          </div>
+          <p class="text-center text-xs text-stone-500 dark:text-stone-400 mt-4">
+            Built for smallholder farmers and buyers in <strong>Nyedo-Mukungwe</strong> and surrounding Masaka sub-counties.
+          </p>
+        </section>
+      `;
+    }
+
+    function gLogin(rawEmail) {
+      const e = String(rawEmail ?? '').trim().toLowerCase();
+      if (!isValidGmail(e)) {
+        S.err = 'Enter a valid Gmail address ending in @gmail.com.';
+        render();
+        $('#em')?.focus();
+        return;
+      }
+      S.user = { email: e, role: null };
+      S.err = '';
+      saveState();
+      render();
+    }
+
+    /* =========================================================================
+       SCREEN 2: ROLE SELECTION (FR2)
+       ========================================================================= */
+
+    function renderRoleSelect() {
+      return `
+        <section class="fade-in max-w-2xl mx-auto mt-4 sm:mt-10">
+          <div class="text-center mb-8">
+            <span class="inline-block px-3 py-1 rounded-full bg-farm-100 dark:bg-emerald-950 text-farm-800 dark:text-emerald-300 text-xs font-semibold mb-3">
+              Signed in as ${esc(S.user.email)}
+            </span>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">How will you use FarmLink today?</h1>
+            <p class="text-sm text-stone-500 dark:text-stone-400 mt-2">Choose a role to continue. You can switch roles anytime from the top menu.</p>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-4 sm:gap-6">
+            <!-- Farmer Card -->
+            <button type="button" data-role="farmer"
+              class="role-card card-hover text-left bg-white dark:bg-[#141f18] border-2 border-stone-200 dark:border-emerald-950 hover:border-farm-600 dark:hover:border-farm-500 rounded-3xl p-6 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-farm-600">
+              <div class="w-12 h-12 rounded-2xl bg-farm-100 dark:bg-emerald-950 text-farm-700 dark:text-emerald-400 flex items-center justify-center mb-4">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                </svg>
+              </div>
+              <h2 class="text-lg font-bold mb-1">I am a Farmer</h2>
+              <p class="text-sm text-stone-600 dark:text-stone-400 leading-relaxed mb-4">
+                Set up your Masaka farm profile, publish produce listings with photos &amp; prices, and confirm mobile money orders.
+              </p>
+              <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-farm-700 dark:text-emerald-400">
+                Open Farmer Dashboard &rarr;
+              </span>
+            </button>
+
+            <!-- Buyer Card -->
+            <button type="button" data-role="buyer"
+              class="role-card card-hover text-left bg-white dark:bg-[#141f18] border-2 border-stone-200 dark:border-emerald-950 hover:border-farm-600 dark:hover:border-farm-500 rounded-3xl p-6 shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-farm-600">
+              <div class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 flex items-center justify-center mb-4">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                </svg>
+              </div>
+              <h2 class="text-lg font-bold mb-1">I am a Buyer</h2>
+              <p class="text-sm text-stone-600 dark:text-stone-400 leading-relaxed mb-4">
+                Browse fresh produce, filter by location, category &amp; max price, contact sellers directly, and place orders.
+              </p>
+              <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-700 dark:text-amber-400">
+                Browse Marketplace &rarr;
+              </span>
+            </button>
+          </div>
+        </section>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 3: FARMER DASHBOARD (FR3, FR4, FR5, FR9)
+       ========================================================================= */
+
+    function getFarmerListings() {
+      if (!S.user) return [];
+      return S.listings.filter((x) => x.gmail.toLowerCase() === S.user.email.toLowerCase());
+    }
+
+    function getFarmerOrders() {
+      if (!S.user) return [];
+      const myIds = new Set(getFarmerListings().map((l) => l.id));
+      return S.orders.filter((o) => myIds.has(o.listing));
+    }
+
+    function renderFarmer() {
+      const p = S.profile || {
+        name: '',
+        phone: '',
+        gmail: S.user.email,
+        district: 'Masaka',
+        sub: 'Nyedo-Mukungwe',
+        village: ''
+      };
+      const myListings = getFarmerListings();
+      const myOrders = getFarmerOrders();
+      const pendingCount = myOrders.filter((o) => o.status === 'pending').length;
+
+      return `
+        <section class="fade-in space-y-6">
+          <!-- Dashboard Header & Order Count Badge (FR9) -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-[#141f18] border border-stone-200 dark:border-emerald-950 rounded-3xl p-5 sm:p-6 shadow-sm">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Farmer Dashboard</h1>
+              <p class="text-sm text-stone-500 dark:text-stone-400 mt-0.5">
+                ${p.name ? `${esc(p.name)} &bull; ${esc(p.village || p.sub)}, ${esc(p.district)}` : 'Complete your farm profile to start publishing produce.'}
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="px-4 py-2 rounded-2xl bg-farm-50 dark:bg-emerald-950/70 border border-farm-200 dark:border-emerald-900 flex items-center gap-2">
+                <span class="text-xs font-medium text-stone-600 dark:text-emerald-200">Orders Received</span>
+                <span class="px-2 py-0.5 rounded-full bg-farm-700 text-white text-xs font-bold">${myOrders.length}</span>
+              </div>
+              <div class="px-4 py-2 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/70 flex items-center gap-2">
+                <span class="text-xs font-medium text-amber-900 dark:text-amber-200">Pending</span>
+                <span class="px-2 py-0.5 rounded-full bg-amber-600 text-white text-xs font-bold">${pendingCount}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid lg:grid-cols-12 gap-6 items-start">
+            <!-- Left Column: Profile & Publish Listing Forms -->
+            <div class="lg:col-span-5 space-y-6">
+              <!-- FR3: Farmer Profile Form -->
+              <div class="bg-white dark:bg-[#141f18] border border-stone-200 dark:border-emerald-950 rounded-3xl p-5 sm:p-6 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                  <h2 class="text-base font-bold">1. Farmer Profile</h2>
+                  ${S.profile ? `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-farm-100 dark:bg-emerald-950 text-farm-800 dark:text-emerald-300">Saved</span>` : `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300">Required</span>`}
+                </div>
+                <form id="profile-form" class="space-y-3.5" novalidate>
+                  <div>
+                    <label for="pf-name" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Full Name *</label>
+                    <input id="pf-name" name="name" type="text" required value="${esc(p.name)}" placeholder="e.g., Sarah Namukasa"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label for="pf-phone" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Phone Number *</label>
+                      <input id="pf-phone" name="phone" type="tel" required value="${esc(p.phone)}" placeholder="+256 771 333 444"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+                    </div>
+                    <div>
+                      <label for="pf-gmail" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Gmail</label>
+                      <input id="pf-gmail" name="gmail" type="email" readonly value="${esc(S.user.email)}"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 dark:border-emerald-950 bg-stone-100 dark:bg-emerald-950/30 text-stone-500 dark:text-stone-400 text-sm cursor-not-allowed" />
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label for="pf-district" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">District *</label>
+                      <input id="pf-district" name="district" type="text" required value="${esc(p.district || 'Masaka')}"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+                    </div>
+                    <div>
+                      <label for="pf-sub" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Sub-county *</label>
+                      <input id="pf-sub" name="sub" type="text" required value="${esc(p.sub || 'Nyedo-Mukungwe')}"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+                    </div>
+                    <div>
+                      <label for="pf-village" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Village *</label>
+                      <input id="pf-village" name="village" type="text" required value="${esc(p.village)}" placeholder="e.g., Bulando"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+                    </div>
+                  </div>
+                  <p id="pf-err" class="text-xs font-medium text-red-600 dark:text-red-400 hidden"></p>
+                  <button type="submit"
+                    class="w-full py-2.5 px-4 rounded-xl bg-farm-700 hover:bg-farm-800 text-white font-semibold text-sm transition">
+                    Save Profile
+                  </button>
+                </form>
+              </div>
+
+              <!-- FR4 & FR5: Publish Produce Listing Form -->
+              <div class="bg-white dark:bg-[#141f18] border border-stone-200 dark:border-emerald-950 rounded-3xl p-5 sm:p-6 shadow-sm">
+                <h2 class="text-base font-bold mb-4">2. Publish Produce Listing</h2>
+                <form id="listing-form" class="space-y-3.5" novalidate>
+                  <div>
+                    <label for="lf-cat" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Product Category *</label>
+                    <select id="lf-cat" name="cat"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600">
+                      ${STANDARD_PRODUCTS.map((item) => `<option value="${esc(item)}">${esc(item)}</option>`).join('')}
+                      <option value="Other">Other (Specify custom product)</option>
+                    </select>
+                  </div>
+
+                  <div id="custom-cat-wrap" class="hidden">
+                    <label for="lf-custom" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Custom Product Name *</label>
+                    <input id="lf-custom" name="customCat" type="text" placeholder="e.g., Sweet Potatoes, Avocados"
+                      class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label for="lf-price" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Price (UGX) *</label>
+                      <input id="lf-price" name="price" type="number" min="1" step="any" placeholder="2500"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+                    </div>
+                    <div>
+                      <label for="lf-qty" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Quantity *</label>
+                      <input id="lf-qty" name="qty" type="number" min="1" step="any" placeholder="100"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+                    </div>
+                    <div>
+                      <label for="lf-unit" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Unit *</label>
+                      <select id="lf-unit" name="unit"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600">
+                        ${UNITS.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label for="lf-photo" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Produce Photo (Optional)</label>
+                    <input id="lf-photo" name="photo" type="file" accept="image/*"
+                      class="w-full text-xs text-stone-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-farm-100 file:text-farm-800 hover:file:bg-farm-200 dark:file:bg-emerald-950 dark:file:text-emerald-300 cursor-pointer" />
+                    <div id="photo-preview-wrap" class="mt-2.5 ${S.photoPreview ? '' : 'hidden'}">
+                      <img id="photo-preview-img" src="${S.photoPreview || ''}" alt="Produce preview"
+                        class="w-full h-36 object-cover rounded-xl border border-stone-200 dark:border-emerald-900" />
+                    </div>
+                  </div>
+
+                  <p id="lf-err" class="text-xs font-medium text-red-600 dark:text-red-400 hidden"></p>
+                  <button type="submit"
+                    class="w-full py-2.5 px-4 rounded-xl bg-farm-700 hover:bg-farm-800 text-white font-semibold text-sm transition">
+                    Publish Listing
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <!-- Right Column: My Listings & Orders Received -->
+            <div class="lg:col-span-7 space-y-6">
+              <div class="flex gap-2 border-b border-stone-200 dark:border-emerald-950 pb-2">
+                <button type="button" data-ftab="listings"
+                  class="ftab-btn px-4 py-2 rounded-xl text-sm font-semibold transition ${S.farmerTab === 'listings' ? 'bg-farm-700 text-white' : 'bg-white dark:bg-[#141f18] text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-emerald-900'}">
+                  My Listings (${myListings.length})
+                </button>
+                <button type="button" data-ftab="orders"
+                  class="ftab-btn px-4 py-2 rounded-xl text-sm font-semibold transition ${S.farmerTab === 'orders' ? 'bg-farm-700 text-white' : 'bg-white dark:bg-[#141f18] text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-emerald-900'}">
+                  Orders Received (${myOrders.length})
+                </button>
+              </div>
+
+              ${S.farmerTab === 'listings' ? renderFarmerListingsTab(myListings) : renderFarmerOrdersTab(myOrders)}
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    function renderFarmerListingsTab(myListings) {
+      if (!myListings.length) {
+        return `
+          <div class="bg-white dark:bg-[#141f18] border border-dashed border-stone-300 dark:border-emerald-900 rounded-3xl p-8 text-center">
+            <p class="font-semibold text-stone-700 dark:text-stone-200">No listings published yet</p>
+            <p class="text-sm text-stone-500 dark:text-stone-400 mt-1">Save your profile and publish your first produce listing using the forms on the left.</p>
+          </div>
+        `;
+      }
+      return `
+        <div class="space-y-3">
+          ${myListings.map((x) => `
+            <div class="bg-white dark:bg-[#141f18] border border-stone-200 dark:border-emerald-950 rounded-2xl p-4 flex flex-col sm:flex-row gap-4 shadow-sm">
+              <div class="w-full sm:w-24 h-24 rounded-xl overflow-hidden shrink-0 border border-stone-100 dark:border-emerald-900">
+                ${x.photo ? `<img src="${x.photo}" alt="${esc(x.cat)}" class="w-full h-full object-cover" />` : getProductPlaceholder(x.cat)}
+              </div>
+              <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 class="font-bold text-base truncate">${esc(x.cat)}</h3>
+                    <p class="text-xs text-stone-500 dark:text-stone-400">${esc(x.village)}, ${esc(x.sub)}, ${esc(x.district)}</p>
+                  </div>
+                  <div class="text-right">
+                    <div class="font-extrabold text-farm-700 dark:text-emerald-400">${fmtUGX(x.price)}</div>
+                    <div class="text-xs text-stone-500 dark:text-stone-400">per ${esc(x.unit)}</div>
+                  </div>
+                </div>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 text-xs">
+                    <span class="px-2.5 py-1 rounded-full ${x.qty > 0 ? 'bg-farm-50 dark:bg-emerald-950 text-farm-800 dark:text-emerald-300' : 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300'} font-semibold">
+                      Stock: ${esc(x.qty)} ${esc(x.unit)}
+                    </span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" data-act="sold" data-id="${esc(x.id)}"
+                      class="px-3 py-1.5 rounded-lg border border-stone-300 dark:border-emerald-900 text-xs font-semibold hover:bg-stone-100 dark:hover:bg-emerald-950 transition">
+                      ${x.qty > 0 ? 'Mark Sold (0)' : 'Restock (+10)'}
+                    </button>
+                    <button type="button" data-act="del" data-id="${esc(x.id)}"
+                      class="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300 text-xs font-semibold hover:bg-red-100 dark:hover:bg-red-900/60 transition">
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    function renderFarmerOrdersTab(myOrders) {
+      if (!myOrders.length) {
+        return `
+          <div class="bg-white dark:bg-[#141f18] border border-dashed border-stone-300 dark:border-emerald-900 rounded-3xl p-8 text-center">
+            <p class="font-semibold text-stone-700 dark:text-stone-200">No orders received yet</p>
+            <p class="text-sm text-stone-500 dark:text-stone-400 mt-1">When buyers place orders on your listings, they will appear here for confirmation.</p>
+          </div>
+        `;
+      }
+      return `
+        <div class="space-y-3">
+          ${myOrders.slice().reverse().map((o) => {
+            const isPaid = o.status === 'confirmed';
+            return `
+              <div class="bg-white dark:bg-[#141f18] border border-stone-200 dark:border-emerald-950 rounded-2xl p-4 shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+                  <div>
+                    <h3 class="font-bold text-sm sm:text-base">${esc(o.product)} &mdash; ${esc(o.qty)} ${esc(o.unit)}</h3>
+                    <p class="text-xs text-stone-500 dark:text-stone-400">Buyer: ${esc(o.buyer)}</p>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full text-xs font-bold ${isPaid ? 'bg-farm-100 dark:bg-emerald-950 text-farm-800 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'}">
+                    ${isPaid ? 'Confirmed / Paid' : 'Pending Payment'}
+                  </span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-stone-50 dark:bg-[#0f1712] rounded-xl p-3 mb-3">
+                  <div><span class="text-stone-500 block">Total</span><strong>${fmtUGX(o.total)}</strong></div>
+                  <div><span class="text-stone-500 block">Method</span><strong>${esc(o.pay)}</strong></div>
+                  <div><span class="text-stone-500 block">MoMo No.</span><strong>${esc(o.mn || '—')}</strong></div>
+                  <div><span class="text-stone-500 block">Tx ID</span><strong>${esc(o.txId || '—')}</strong></div>
+                </div>
+                ${!isPaid ? `
+                  <button type="button" data-confirm-order="${esc(o.id)}"
+                    class="px-4 py-2 rounded-xl bg-farm-700 hover:bg-farm-800 text-white text-xs font-semibold transition">
+                    Confirm Payment Received
+                  </button>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    /* =========================================================================
+       SCREEN 4: BUYER MARKETPLACE (FR6, FR7, FR8)
+       ========================================================================= */
+
+    function getAllCategories() {
+      const set = new Set(STANDARD_PRODUCTS);
+      S.listings.forEach((l) => { if (l.cat) set.add(l.cat); });
+      return Array.from(set);
+    }
+
+    function getFilteredListings() {
+      const f = S.f;
+      const q = (f.q || '').trim().toLowerCase();
+      const dist = (f.dist || '').trim().toLowerCase();
+      const max = f.max !== '' && f.max !== null ? Number(f.max) : null;
+
+      return S.listings.filter((x) => {
+        if (f.cat && x.cat !== f.cat) return false;
+        if (dist && !`${x.district} ${x.sub} ${x.village}`.toLowerCase().includes(dist)) return false;
+        if (max !== null && !Number.isNaN(max) && max >= 0 && x.price > max) return false;
+        if (q && !`${x.cat} ${x.farmer}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function renderBuyer() {
+      const cats = getAllCategories();
+      return `
+        <section class="fade-in space-y-6">
+          <!-- Page Title -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">Produce Marketplace</h1>
+              <p class="text-sm text-stone-500 dark:text-stone-400">Browse direct listings from farmers across Masaka District and beyond.</p>
+            </div>
+            <div id="results-count" class="text-sm font-semibold text-farm-700 dark:text-emerald-400"></div>
+          </div>
+
+          <!-- FR6: Multi-Criteria Search & Filter Bar -->
+          <div class="bg-white dark:bg-[#141f18] border border-stone-200 dark:border-emerald-950 rounded-3xl p-4 sm:p-5 shadow-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+              <div class="lg:col-span-4">
+                <label for="f-q" class="block text-xs font-semibold mb-1 text-stone-600 dark:text-stone-300">Search Product or Farmer</label>
+                <input id="f-q" type="text" value="${esc(S.f.q)}" placeholder="e.g., Maize, Sarah..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+              </div>
+              <div class="lg:col-span-3">
+                <label for="f-cat" class="block text-xs font-semibold mb-1 text-stone-600 dark:text-stone-300">Category</label>
+                <select id="f-cat"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600">
+                  <option value="">All Categories</option>
+                  ${cats.map((c) => `<option value="${esc(c)}" ${S.f.cat === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="lg:col-span-2">
+                <label for="f-dist" class="block text-xs font-semibold mb-1 text-stone-600 dark:text-stone-300">Location</label>
+                <input id="f-dist" type="text" value="${esc(S.f.dist)}" placeholder="Masaka, Mukono..."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+              </div>
+              <div class="lg:col-span-2">
+                <label for="f-max" class="block text-xs font-semibold mb-1 text-stone-600 dark:text-stone-300">Max Price (UGX)</label>
+                <input id="f-max" type="number" min="0" value="${esc(S.f.max)}" placeholder="e.g., 10000"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+              </div>
+              <div class="lg:col-span-1">
+                <button id="clear-filters-btn" type="button"
+                  class="w-full py-2.5 px-3 rounded-xl border border-stone-300 dark:border-emerald-900 text-xs font-semibold text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-emerald-950 transition">
+                  Clear
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Listings Grid -->
+          <div id="grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </section>
+      `;
+    }
+
+    function cardHTML(x) {
+      const waDigits = digitsOnly(x.phone);
+      const waText = encodeURIComponent(`Hello ${x.farmer}, I saw your ${x.cat} listing on FarmLink (${fmtUGX(x.price)}/${x.unit}). Is it still available?`);
+      const mailSubj = encodeURIComponent(`FarmLink Enquiry: ${x.cat}`);
+
+      return `
+        <article class="card-hover bg-white dark:bg-[#141f18] border border-stone-200 dark:border-emerald-950 rounded-3xl overflow-hidden shadow-sm flex flex-col">
+          <!-- Photo -->
+          <div class="relative h-44 w-full overflow-hidden border-b border-stone-100 dark:border-emerald-950">
+            ${x.photo ? `<img src="${x.photo}" alt="${esc(x.cat)}" class="w-full h-full object-cover" />` : getProductPlaceholder(x.cat)}
+            <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-white/95 dark:bg-[#0f1712]/90 text-xs font-bold text-farm-800 dark:text-emerald-300 shadow-sm">
+              ${esc(x.cat)}
+            </span>
+          </div>
+
+          <!-- Body -->
+          <div class="p-4 sm:p-5 flex-1 flex flex-col">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <h3 class="text-lg font-extrabold leading-tight">${esc(x.cat)}</h3>
+              <div class="text-right shrink-0">
+                <div class="text-base font-extrabold text-farm-700 dark:text-emerald-400">${fmtUGX(x.price)}</div>
+                <div class="text-[11px] font-medium text-stone-500 dark:text-stone-400">per ${esc(x.unit)}</div>
+              </div>
+            </div>
+
+            <div class="space-y-1 text-xs text-stone-600 dark:text-stone-300 mb-4">
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-stone-800 dark:text-stone-100">Available:</span>
+                <span>${esc(x.qty)} ${esc(x.unit)}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-stone-800 dark:text-stone-100">Farmer:</span>
+                <span>${esc(x.farmer)}</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-stone-800 dark:text-stone-100">Location:</span>
+                <span>${esc(x.village)}, ${esc(x.sub)}, ${esc(x.district)}</span>
+              </div>
+            </div>
+
+            <!-- FR7: Direct Contact Links -->
+            <div class="grid grid-cols-4 gap-1.5 mb-3 mt-auto">
+              <a href="tel:${esc(x.phone)}" title="Call Farmer"
+                class="py-2 rounded-xl border border-stone-200 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] hover:bg-farm-50 dark:hover:bg-emerald-950 text-center text-[11px] font-semibold transition">
+                Call
+              </a>
+              <a href="sms:${esc(x.phone)}" title="Send SMS"
+                class="py-2 rounded-xl border border-stone-200 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] hover:bg-farm-50 dark:hover:bg-emerald-950 text-center text-[11px] font-semibold transition">
+                SMS
+              </a>
+              <a href="https://wa.me/${esc(waDigits)}?text=${waText}" target="_blank" rel="noopener noreferrer" title="WhatsApp Farmer"
+                class="py-2 rounded-xl border border-green-200 dark:border-green-900 bg-green-50 dark:bg-green-950/40 text-green-800 dark:text-green-300 hover:bg-green-100 dark:hover:bg-green-900/50 text-center text-[11px] font-semibold transition">
+                WhatsApp
+              </a>
+              <a href="mailto:${esc(x.gmail)}?subject=${mailSubj}" title="Email via Gmail"
+                class="py-2 rounded-xl border border-stone-200 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] hover:bg-farm-50 dark:hover:bg-emerald-950 text-center text-[11px] font-semibold transition">
+                Gmail
+              </a>
+            </div>
+
+            <!-- FR8: Order Button -->
+            <button type="button" data-order-id="${esc(x.id)}" ${x.qty <= 0 ? 'disabled' : ''}
+              class="w-full py-2.5 px-4 rounded-xl font-semibold text-sm transition ${x.qty > 0 ? 'bg-farm-700 hover:bg-farm-800 text-white' : 'bg-stone-200 dark:bg-stone-800 text-stone-500 cursor-not-allowed'}">
+              ${x.qty > 0 ? 'Place Order' : 'Out of Stock'}
+            </button>
+          </div>
+        </article>
+      `;
+    }
+
+    function updateGrid() {
+      const grid = $('#grid');
+      const countEl = $('#results-count');
+      if (!grid) return;
+      const results = getFilteredListings();
+      if (countEl) {
+        countEl.textContent = `${results.length} listing${results.length === 1 ? '' : 's'} found`;
+      }
+      grid.innerHTML = results.length
+        ? results.map(cardHTML).join('')
+        : `
+          <div class="col-span-full bg-white dark:bg-[#141f18] border border-dashed border-stone-300 dark:border-emerald-900 rounded-3xl p-10 text-center">
+            <p class="font-bold text-stone-700 dark:text-stone-200">No listings match your filters.</p>
+            <p class="text-sm text-stone-500 dark:text-stone-400 mt-1">Try adjusting your search text, location, category, or maximum price.</p>
+          </div>
+        `;
+    }
+
+    /* =========================================================================
+       ORDER MODAL (FR8)
+       ========================================================================= */
+
+    function openOrderModal(listingId) {
+      const x = S.listings.find((item) => item.id === listingId);
+      if (!x) return;
+      S.ord = x;
+      S.ordDone = false;
+      S.lastOrder = null;
+      renderModal();
+    }
+
+    function closeOrderModal() {
+      S.ord = null;
+      S.ordDone = false;
+      const root = $('#modal-root');
+      if (root) {
+        root.classList.add('hidden');
+        root.classList.remove('flex');
+        root.innerHTML = '';
+      }
+    }
+
+    function renderModal() {
+      const root = $('#modal-root');
+      if (!root || !S.ord) return;
+      const x = S.ord;
+
+      root.classList.remove('hidden');
+      root.classList.add('flex');
+
+      if (S.ordDone && S.lastOrder) {
+        const o = S.lastOrder;
+        root.innerHTML = `
+          <div class="fade-in w-full max-w-md bg-white dark:bg-[#141f18] border border-stone-200 dark:border-emerald-900 rounded-3xl p-6 shadow-2xl">
+            <div class="w-12 h-12 rounded-2xl bg-farm-100 dark:bg-emerald-950 text-farm-700 dark:text-emerald-400 flex items-center justify-center mb-4">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+              </svg>
+            </div>
+            <h2 class="text-xl font-extrabold mb-1">Order Submitted (Pending)</h2>
+            <p class="text-sm text-stone-500 dark:text-stone-400 mb-4">
+              Your order has been recorded. Once the farmer confirms your payment receipt, its status updates to <strong>Confirmed / Paid</strong>.
+            </p>
+            <div class="bg-stone-50 dark:bg-[#0f1712] border border-stone-200 dark:border-emerald-950 rounded-2xl p-4 space-y-2 text-sm mb-5">
+              <div class="flex justify-between"><span class="text-stone-500">Product</span><strong>${esc(o.product)}</strong></div>
+              <div class="flex justify-between"><span class="text-stone-500">Farmer</span><strong>${esc(x.farmer)}</strong></div>
+              <div class="flex justify-between"><span class="text-stone-500">Quantity</span><strong>${esc(o.qty)} ${esc(o.unit)}</strong></div>
+              <div class="flex justify-between"><span class="text-stone-500">Payment Method</span><strong>${esc(o.pay)}</strong></div>
+              ${o.mn ? `<div class="flex justify-between"><span class="text-stone-500">MoMo Number</span><strong>${esc(o.mn)}</strong></div>` : ''}
+              ${o.txId ? `<div class="flex justify-between"><span class="text-stone-500">Transaction ID</span><strong>${esc(o.txId)}</strong></div>` : ''}
+              <div class="flex justify-between pt-2 border-t border-stone-200 dark:border-emerald-900">
+                <span class="font-semibold">Total Amount</span>
+                <strong class="text-farm-700 dark:text-emerald-400">${fmtUGX(o.total)}</strong>
+              </div>
+            </div>
+            <button type="button" id="modal-close-done"
+              class="w-full py-3 rounded-xl bg-farm-700 hover:bg-farm-800 text-white font-semibold text-sm transition">
+              Done
+            </button>
+          </div>
+        `;
+        $('#modal-close-done')?.addEventListener('click', closeOrderModal);
+        return;
+      }
+
+      const defaultQty = Math.min(1, x.qty);
+      root.innerHTML = `
+        <div class="fade-in w-full max-w-md bg-white dark:bg-[#141f18] border border-stone-200 dark:border-emerald-900 rounded-3xl p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+          <div class="flex items-start justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-xl font-extrabold">Place Order</h2>
+              <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">${esc(x.cat)} from ${esc(x.farmer)} (${esc(x.sub)}, ${esc(x.district)})</p>
+            </div>
+            <button type="button" id="modal-x-btn" aria-label="Close modal"
+              class="p-2 rounded-xl hover:bg-stone-100 dark:hover:bg-emerald-950 text-stone-500 transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between px-4 py-3 rounded-2xl bg-farm-50 dark:bg-emerald-950/60 border border-farm-200 dark:border-emerald-900 text-sm mb-4">
+            <span>Unit Price: <strong>${fmtUGX(x.price)}/${esc(x.unit)}</strong></span>
+            <span>Stock: <strong>${esc(x.qty)} ${esc(x.unit)}</strong></span>
+          </div>
+
+          <form id="order-form" class="space-y-4">
+            <div>
+              <label for="ord-qty" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">
+                Quantity (max ${esc(x.qty)} ${esc(x.unit)}) *
+              </label>
+              <input id="ord-qty" name="qty" type="number" min="1" max="${esc(x.qty)}" value="${defaultQty}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+              <p id="ord-cap-note" class="text-[11px] text-amber-700 dark:text-amber-300 mt-1 hidden"></p>
+            </div>
+
+            <div>
+              <label for="ord-pay" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Payment Method *</label>
+              <select id="ord-pay" name="pay"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600">
+                <option value="MTN MoMo">MTN MoMo</option>
+                <option value="Airtel Money">Airtel Money</option>
+                <option value="Bank Transfer">Bank Transfer</option>
+              </select>
+            </div>
+
+            <div id="ord-mn-wrap">
+              <label for="ord-mn" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Mobile Money Number</label>
+              <input id="ord-mn" name="mn" type="tel" placeholder="+256 771 000 000"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+            </div>
+
+            <div>
+              <label for="ord-tx" class="block text-xs font-semibold mb-1 text-stone-700 dark:text-stone-300">Transaction ID (Optional)</label>
+              <input id="ord-tx" name="txId" type="text" placeholder="e.g., MP260412.1422"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 bg-stone-50 dark:bg-[#0f1712] text-sm focus:outline-none focus:ring-2 focus:ring-farm-600" />
+            </div>
+
+            <div class="flex items-center justify-between pt-3 border-t border-stone-200 dark:border-emerald-900">
+              <span class="text-sm font-medium text-stone-600 dark:text-stone-300">Total to Pay</span>
+              <span id="ord-total" class="text-lg font-extrabold text-farm-700 dark:text-emerald-400">${fmtUGX(defaultQty * x.price)}</span>
+            </div>
+
+            <div class="flex gap-2.5 pt-1">
+              <button type="button" id="modal-cancel-btn"
+                class="flex-1 py-2.5 rounded-xl border border-stone-300 dark:border-emerald-900 text-sm font-semibold hover:bg-stone-100 dark:hover:bg-emerald-950 transition">
+                Cancel
+              </button>
+              <button type="submit"
+                class="flex-1 py-2.5 rounded-xl bg-farm-700 hover:bg-farm-800 text-white text-sm font-semibold transition">
+                Submit Order
+              </button>
+            </div>
+          </form>
+        </div>
+      `;
+
+      $('#modal-x-btn')?.addEventListener('click', closeOrderModal);
+      $('#modal-cancel-btn')?.addEventListener('click', closeOrderModal);
+
+      // Quantity live cap & total update (U8)
+      const qtyInput = $('#ord-qty');
+      const capNote = $('#ord-cap-note');
+      const totalEl = $('#ord-total');
+      qtyInput?.addEventListener('input', () => {
+        let q = Number(qtyInput.value);
+        if (q > x.qty) {
+          q = x.qty;
+          qtyInput.value = x.qty;
+          capNote.textContent = `Quantity capped at available stock (${x.qty} ${x.unit}).`;
+          capNote.classList.remove('hidden');
+        } else {
+          capNote.classList.add('hidden');
+        }
+        const safeQty = Math.max(0, q || 0);
+        totalEl.textContent = fmtUGX(safeQty * x.price);
+      });
+
+      // Dynamic hide/show of mobile money field (I6)
+      const paySelect = $('#ord-pay');
+      const mnWrap = $('#ord-mn-wrap');
+      paySelect?.addEventListener('change', () => {
+        if (paySelect.value === 'Bank Transfer') {
+          mnWrap.classList.add('hidden');
+        } else {
+          mnWrap.classList.remove('hidden');
+        }
+      });
+
+      // Order submit
+      $('#order-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const rawQty = Number(fd.get('qty'));
+        const q = Math.max(1, Math.min(rawQty || 1, x.qty));
+        const pay = String(fd.get('pay') || 'MTN MoMo');
+        const mn = pay === 'Bank Transfer' ? '' : String(fd.get('mn') || '').trim();
+        const txId = String(fd.get('txId') || '').trim();
+
+        const orderObj = {
+          id: 'ord-' + Date.now(),
+          listing: x.id,
+          product: x.cat,
+          unit: x.unit,
+          qty: q,
+          total: q * x.price,
+          pay,
+          mn,
+          txId,
+          buyer: S.user.email,
+          status: 'pending'
+        };
+        S.orders.push(orderObj);
+        S.lastOrder = orderObj;
+        S.ordDone = true;
+        saveState();
+        showToast('Order placed! Status: pending farmer confirmation.');
+        renderModal();
+      });
+    }
+
+    /* =========================================================================
+       MAIN RENDER & EVENT BINDING
+       ========================================================================= */
+
+    function render() {
+      renderHeaderControls();
+      const app = $('#app');
+      if (!app) return;
+
+      if (!S.user) {
+        app.innerHTML = renderLogin();
+        bindLoginEvents();
+      } else if (!S.user.role) {
+        app.innerHTML = renderRoleSelect();
+        bindRoleEvents();
+      } else if (S.user.role === 'farmer') {
+        app.innerHTML = renderFarmer();
+        bindFarmerEvents();
+      } else {
+        app.innerHTML = renderBuyer();
+        bindBuyerEvents();
+        updateGrid();
+      }
+    }
+
+    function bindLoginEvents() {
+      $('#login-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        gLogin($('#em')?.value || '');
+      });
+      $('#demo-login-btn')?.addEventListener('click', () => {
+        gLogin('sarah.namukasa@gmail.com');
+      });
+    }
+
+    function bindRoleEvents() {
+      document.querySelectorAll('.role-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          S.user.role = btn.dataset.role;
+          saveState();
+          render();
+        });
+      });
+    }
+
+    function bindFarmerEvents() {
+      // Tabs
+      document.querySelectorAll('.ftab-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          S.farmerTab = btn.dataset.ftab;
+          render();
+        });
+      });
+
+      // Profile Form (FR3)
+      $('#profile-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const name = String(fd.get('name') || '').trim();
+        const phone = String(fd.get('phone') || '').trim();
+        const district = String(fd.get('district') || '').trim();
+        const sub = String(fd.get('sub') || '').trim();
+        const village = String(fd.get('village') || '').trim();
+        const errEl = $('#pf-err');
+
+        if (!name || !phone || !district || !sub || !village) {
+          errEl.textContent = 'Please complete all required profile fields.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        errEl.classList.add('hidden');
+        S.profile = { name, phone, gmail: S.user.email, district, sub, village };
+        saveState();
+        showToast('Farmer profile saved successfully.');
+        render();
+      });
+
+      // Custom product toggle (U9)
+      const catSel = $('#lf-cat');
+      const customWrap = $('#custom-cat-wrap');
+      catSel?.addEventListener('change', () => {
+        if (catSel.value === 'Other') {
+          customWrap.classList.remove('hidden');
+          $('#lf-custom')?.focus();
+        } else {
+          customWrap.classList.add('hidden');
+        }
+      });
+
+      // Photo FileReader preview
+      $('#lf-photo')?.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          S.photoPreview = String(reader.result || '');
+          const img = $('#photo-preview-img');
+          const wrap = $('#photo-preview-wrap');
+          if (img && wrap) {
+            img.src = S.photoPreview;
+            wrap.classList.remove('hidden');
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+
+      // Publish Listing Form (FR4 & FR5)
+      $('#listing-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const errEl = $('#lf-err');
+
+        if (!S.profile) {
+          errEl.textContent = 'Please save your Farmer Profile first before publishing a listing.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const rawCat = String(fd.get('cat') || '');
+        const customCat = String(fd.get('customCat') || '').trim();
+        const finalCat = rawCat === 'Other' ? customCat : rawCat;
+
+        if (rawCat === 'Other' && !customCat) {
+          customWrap.classList.remove('hidden');
+          errEl.textContent = 'Please enter a custom product name when "Other" is selected.';
+          errEl.classList.remove('hidden');
+          $('#lf-custom')?.focus();
+          return;
+        }
+
+        const price = Number(fd.get('price'));
+        const qty = Number(fd.get('qty'));
+        const unit = String(fd.get('unit') || 'kg');
+
+        if (!price || price <= 0) {
+          errEl.textContent = 'Price must be greater than zero.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        if (!qty || qty <= 0) {
+          errEl.textContent = 'Quantity must be greater than zero.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        errEl.classList.add('hidden');
+        S.listings.unshift({
+          id: 'lst-' + Date.now(),
+          cat: finalCat,
+          price,
+          qty,
+          unit,
+          farmer: S.profile.name,
+          phone: S.profile.phone,
+          gmail: S.user.email,
+          district: S.profile.district,
+          sub: S.profile.sub,
+          village: S.profile.village,
+          photo: S.photoPreview || ''
+        });
+        S.photoPreview = '';
+        S.farmerTab = 'listings';
+        saveState();
+        showToast(`${finalCat} listing published to the marketplace!`);
+        render();
+      });
+
+      // Listing actions (Mark Sold / Restock / Delete)
+      document.querySelectorAll('[data-act]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.id;
+          const act = btn.dataset.act;
+          const idx = S.listings.findIndex((l) => l.id === id);
+          if (idx === -1) return;
+          if (act === 'del') {
+            S.listings.splice(idx, 1);
+            showToast('Listing removed.', 'info');
+          } else if (act === 'sold') {
+            S.listings[idx].qty = S.listings[idx].qty > 0 ? 0 : 10;
+            showToast(S.listings[idx].qty === 0 ? 'Marked as sold (stock 0).' : 'Restocked (+10).');
+          }
+          saveState();
+          render();
+        });
+      });
+
+      // Confirm Order Payment Received
+      document.querySelectorAll('[data-confirm-order]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const oid = btn.dataset.confirmOrder;
+          const ord = S.orders.find((o) => o.id === oid);
+          if (!ord) return;
+          ord.status = 'confirmed';
+          saveState();
+          showToast('Payment confirmed! Order marked as Paid.');
+          render();
+        });
+      });
+    }
+
+    function bindBuyerEvents() {
+      const q = $('#f-q');
+      const cat = $('#f-cat');
+      const dist = $('#f-dist');
+      const max = $('#f-max');
+
+      q?.addEventListener('input', () => { S.f.q = q.value; updateGrid(); });
+      cat?.addEventListener('change', () => { S.f.cat = cat.value; updateGrid(); });
+      dist?.addEventListener('input', () => { S.f.dist = dist.value; updateGrid(); });
+      max?.addEventListener('input', () => { S.f.max = max.value; updateGrid(); });
+
+      $('#clear-filters-btn')?.addEventListener('click', () => {
+        S.f = { q: '', cat: '', dist: '', max: '' };
+        render();
+      });
+
+      // Delegate Place Order button clicks inside #grid
+      $('#grid')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-order-id]');
+        if (btn && !btn.disabled) {
+          openOrderModal(btn.dataset.orderId);
+        }
+      });
+    }
+
+    /* =========================================================================
+       GLOBAL INITIALIZATION
+       ========================================================================= */
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+
+      $('#theme-toggle')?.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        applyTheme(isDark ? 'light' : 'dark');
+      });
+
+      $('#brand-btn')?.addEventListener('click', () => {
+        if (S.user && S.user.role) {
+          render();
+        }
+      });
+
+      // Subtle Reset Demo Data button
+      $('#reset-demo-btn')?.addEventListener('click', (e) => {
+        const btn = e.currentTarget;
+        if (!S.resetConfirm) {
+          S.resetConfirm = true;
+          btn.textContent = 'Click again to confirm reset';
+          btn.classList.add('text-red-600', 'border-red-300');
+          setTimeout(() => {
+            S.resetConfirm = false;
+            btn.textContent = 'Reset Demo Data';
+            btn.classList.remove('text-red-600', 'border-red-300');
+          }, 3500);
+          return;
+        }
+        S.resetConfirm = false;
+        localStorage.removeItem(STORAGE_KEY);
+        const fresh = loadState();
+        Object.assign(S, fresh);
+        showToast('Demo data restored to defaults.', 'info');
+        render();
+      });
+
+      // Close modal on backdrop click
+      $('#modal-root')?.addEventListener('click', (e) => {
+        if (e.target.id === 'modal-root') closeOrderModal();
+      });
+
+      render();
+    });
+  </script>
+</body>
+</html>
